@@ -1,0 +1,65 @@
+name: Verify
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: reconciliation
+          POSTGRES_USER: reconciler
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U reconciler -d reconciliation"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/reconciliation
+      SPRING_DATASOURCE_USERNAME: reconciler
+      SPRING_DATASOURCE_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: ./mvnw --batch-mode --no-transfer-progress verify -Ppostgres-it
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start the demo
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d
+      - name: Verify the documented sample
+        run: |
+          url='http://127.0.0.1:8080/reconciliations?settlementDate=2026-04-30'
+          upload() {
+            curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 2 \
+              --header 'Content-Type: text/csv' --data-binary @demo/settlement.csv \
+              --output "$1" --write-out '%{http_code}' "$url"
+          }
+          test "$(upload original.json)" = 201
+          jq -e '[.lines[].outcome] == ["MATCHED","AMOUNT_MISMATCH","MISSING_SETTLEMENT","DUPLICATE_SETTLEMENT","CURRENCY_MISMATCH","ORPHAN_SETTLEMENT"]' original.json
+          test "$(upload replay.json)" = 200
+          cmp original.json replay.json
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop the demo
+        if: always()
+        run: docker compose down --volumes

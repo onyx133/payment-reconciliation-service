@@ -1,0 +1,7 @@
+order_reference,amount_minor,currency
+ORD-100,12500,USD
+ORD-200,3000,USD
+ORD-400,700,USD
+ORD-400,720,USD
+ORD-500,2500,EUR
+ORD-999,400,USD

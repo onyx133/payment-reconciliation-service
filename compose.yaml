@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: reconciliation
+      POSTGRES_USER: reconciler
+      POSTGRES_PASSWORD: local-demo-only
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "reconciler", "-d", "reconciliation"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/reconciliation
+      SPRING_DATASOURCE_USERNAME: reconciler
+      SPRING_DATASOURCE_PASSWORD: local-demo-only
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  demo-data:
