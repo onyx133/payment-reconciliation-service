@@ -10,7 +10,7 @@ Start the API and its PostgreSQL database with Docker Compose. The API listens o
 
 ```bash
 docker compose up --build -d
-curl --fail-with-body --retry 15 --retry-connrefused -i \
+curl --fail-with-body --retry 15 --retry-all-errors --retry-delay 2 -i \
   -H 'Content-Type: text/csv' \
   --data-binary '@demo/settlement.csv' \
   'http://127.0.0.1:8080/reconciliations?settlementDate=2026-04-30'
@@ -19,7 +19,7 @@ curl --fail-with-body --retry 15 --retry-connrefused -i \
 In PowerShell, use `curl.exe` and run the upload on one line.
 
 ```powershell
-curl.exe --fail-with-body --retry 15 --retry-connrefused -i -H 'Content-Type: text/csv' --data-binary '@demo/settlement.csv' 'http://127.0.0.1:8080/reconciliations?settlementDate=2026-04-30'
+curl.exe --fail-with-body --retry 15 --retry-all-errors --retry-delay 2 -i -H 'Content-Type: text/csv' --data-binary '@demo/settlement.csv' 'http://127.0.0.1:8080/reconciliations?settlementDate=2026-04-30'
 ```
 
 The first upload returns **201 Created** and a `Location` header. Repeat the upload to receive **200 OK** with the same report ID and lines. A report can be retrieved with `GET /reconciliations/{id}`.

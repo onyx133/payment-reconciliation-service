@@ -45,11 +45,24 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose up --build -d
+      - name: Wait for the API
+        run: |
+          health_url='http://127.0.0.1:8080/reconciliations/00000000-0000-0000-0000-000000000000'
+          for attempt in {1..30}; do
+            status=$(curl --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "$health_url" || true)
+            # A missing report is returned by the initialized API after it queries PostgreSQL.
+            if [[ "$status" == 404 ]]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The API did not respond with a report lookup result."
+          exit 1
       - name: Verify the documented sample
         run: |
           url='http://127.0.0.1:8080/reconciliations?settlementDate=2026-04-30'
           upload() {
-            curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 2 \
+            curl --silent --show-error --fail --max-time 10 \
               --header 'Content-Type: text/csv' --data-binary @demo/settlement.csv \
               --output "$1" --write-out '%{http_code}' "$url"
           }
